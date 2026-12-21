@@ -81,11 +81,22 @@ if ! fetch "$BASE/$ASSET_NAME" "$TMP/$ASSET_NAME"; then
   fetch "$BASE/$ASSET_NAME" "$TMP/$ASSET_NAME"
 fi
 
-fetch "$BASE/$CHECKSUM_NAME" "$TMP/$CHECKSUM_NAME"
-if ! (cd "$TMP" && /usr/bin/shasum -a 256 -c "$CHECKSUM_NAME" >/dev/null); then
-  echo "Контрольная сумма XcodeGuard.zip не совпала — установка отменена." >&2
-  exit 1
-fi
+ATTEMPT=1
+while :; do
+  /bin/rm -f "$TMP/$CHECKSUM_NAME"
+  fetch "$BASE/$CHECKSUM_NAME" "$TMP/$CHECKSUM_NAME" || true
+  if (cd "$TMP" && /usr/bin/shasum -a 256 -c "$CHECKSUM_NAME" >/dev/null 2>&1); then
+    break
+  fi
+  if [ "$ATTEMPT" -ge 5 ]; then
+    echo "Контрольная сумма XcodeGuard.zip не совпала — установка отменена." >&2
+    exit 1
+  fi
+  say "SHA-256 пока не совпал — повторяю проверку…"
+  /bin/sleep 3
+  ATTEMPT=$((ATTEMPT + 1))
+  fetch "$BASE/$ASSET_NAME" "$TMP/$ASSET_NAME" || true
+done
 
 /bin/mkdir -p "$TMP/unpack"
 /usr/bin/ditto -x -k "$TMP/$ASSET_NAME" "$TMP/unpack"

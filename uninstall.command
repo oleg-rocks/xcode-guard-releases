@@ -13,7 +13,19 @@ DOMAIN="gui/$UID_NUM"
 AGENT_DIR="$HOME/Library/LaunchAgents"
 
 for label in "$UI_LABEL" "$AGENT_LABEL"; do
-  /bin/launchctl bootout "$DOMAIN/$label" >/dev/null 2>&1 || true
+  domain="$DOMAIN/$label"
+  /bin/launchctl bootout "$domain" >/dev/null 2>&1 || true
+  # bootout асинхронен: не удаляем plist, пока launchd ещё держит задание.
+  i=0
+  while [ "$i" -lt 40 ]; do
+    if ! /bin/launchctl print "$domain" >/dev/null 2>&1; then break; fi
+    /bin/sleep 0.25
+    i=$((i + 1))
+  done
+  if /bin/launchctl print "$domain" >/dev/null 2>&1; then
+    echo "Не удалось выгрузить $label — удаление отменено." >&2
+    exit 1
+  fi
   /bin/rm -f "$AGENT_DIR/$label.plist"
 done
 

@@ -62,7 +62,20 @@ bootstrap_label() {
 if [ -n "${XCODE_GUARD_PACKAGE_BASE:-}" ]; then
   BASE="${XCODE_GUARD_PACKAGE_BASE%/}"
 else
-  BASE="https://github.com/$REPO/releases/latest/download"
+  # /releases/latest/download может несколько минут отдавать предыдущий
+  # релиз после публикации. Берём номер последнего тега через API явно.
+  TAG="$(
+    /usr/bin/curl -fsSL --retry 2 --retry-delay 1 \
+      -H 'Accept: application/vnd.github+json' \
+      -H 'Cache-Control: no-cache' \
+      "https://api.github.com/repos/$REPO/releases/latest" 2>/dev/null \
+      | /usr/bin/sed -nE 's/.*"tag_name"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' \
+      | /usr/bin/head -1
+  )" || TAG=""
+  case "$TAG" in
+    v[0-9]*) BASE="https://github.com/$REPO/releases/download/$TAG" ;;
+    *) BASE="https://github.com/$REPO/releases/latest/download" ;;
+  esac
 fi
 
 fetch() {

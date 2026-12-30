@@ -18,5 +18,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" XcodeGuard.zip SHA256SUMS.txt \
-            --title "Xcode Guard $GITHUB_REF_NAME" \
+            --title "${GITHUB_REF_NAME#v}" \
             --notes-file RELEASE_NOTES.md

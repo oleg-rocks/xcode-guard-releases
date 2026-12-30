@@ -26,6 +26,7 @@ for label in "$UI_LABEL" "$AGENT_LABEL"; do
     echo "Не удалось выгрузить $label — удаление отменено." >&2
     exit 1
   fi
+  /bin/launchctl enable "$domain" >/dev/null 2>&1 || true
   /bin/rm -f "$AGENT_DIR/$label.plist"
 done
 

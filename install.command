@@ -136,6 +136,23 @@ else
 fi
 APP_DEST="$APP_DIR/$APP_NAME"
 
+# Запоминаем выбор автозапуска до выгрузки заданий: он хранится в состоянии
+# launchd (disabled). Для новой установки автозапуск по умолчанию выключен.
+AGENT_PLIST_CURRENT="$AGENT_DIR/$AGENT_LABEL.plist"
+UI_PLIST_CURRENT="$AGENT_DIR/$UI_LABEL.plist"
+WAS_DISABLED_AGENT=0
+WAS_DISABLED_UI=0
+if /bin/launchctl print-disabled "$DOMAIN" 2>/dev/null | /usr/bin/grep -q "\"$AGENT_LABEL\" => disabled"; then
+  WAS_DISABLED_AGENT=1
+fi
+if /bin/launchctl print-disabled "$DOMAIN" 2>/dev/null | /usr/bin/grep -q "\"$UI_LABEL\" => disabled"; then
+  WAS_DISABLED_UI=1
+fi
+FRESH_INSTALL=0
+if [ ! -f "$AGENT_PLIST_CURRENT" ] || [ ! -f "$UI_PLIST_CURRENT" ]; then
+  FRESH_INSTALL=1
+fi
+
 say "Останавливаю предыдущую версию…"
 stop_label "$UI_LABEL"
 stop_label "$AGENT_LABEL"
@@ -172,8 +189,19 @@ UI_TEMPLATE="$APP_DEST/Contents/Resources/LaunchAgentUI.plist"
 /usr/bin/plutil -lint "$AGENT_PLIST" >/dev/null
 /usr/bin/plutil -lint "$UI_PLIST" >/dev/null
 
+/bin/launchctl enable "$DOMAIN/$AGENT_LABEL" >/dev/null 2>&1 || true
+/bin/launchctl enable "$DOMAIN/$UI_LABEL" >/dev/null 2>&1 || true
 bootstrap_label "$AGENT_LABEL" "$AGENT_PLIST"
 bootstrap_label "$UI_LABEL" "$UI_PLIST"
+
+# Для новой установки — выключено по умолчанию. При обновлении сохраняем
+# прежний выбор: если автозапуск был выключен, снова отключаем его.
+if [ "$FRESH_INSTALL" = "1" ] || [ "$WAS_DISABLED_AGENT" = "1" ]; then
+  /bin/launchctl disable "$DOMAIN/$AGENT_LABEL" >/dev/null 2>&1 || true
+fi
+if [ "$FRESH_INSTALL" = "1" ] || [ "$WAS_DISABLED_UI" = "1" ]; then
+  /bin/launchctl disable "$DOMAIN/$UI_LABEL" >/dev/null 2>&1 || true
+fi
 
 say "Установлено: $APP_DEST"
 say "Агент: $AGENT_LABEL"
